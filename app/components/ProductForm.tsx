@@ -1,8 +1,10 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { X, Calendar, Package, User, Shield, CreditCard, CheckCircle } from 'lucide-react';
+import { X, Calendar, Package, User, Shield, CreditCard, CheckCircle, Download, Eye } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { PDFDownloadLink } from '@react-pdf/renderer';
+import { ProductInvoicePDF } from './ProductInvoicePDF';
 
 interface ProductFormProps {
   onClose: () => void;
@@ -27,6 +29,9 @@ export default function ProductForm({ onClose, onSubmit, verifiedNumbers }: Prod
 
   const [warrantyEndDate, setWarrantyEndDate] = useState('');
   const [guaranteeEndDate, setGuaranteeEndDate] = useState('');
+  const [generatingPDF, setGeneratingPDF] = useState(false);
+  const [invoiceNumber, setInvoiceNumber] = useState('');
+  const [showPreview, setShowPreview] = useState(false);
 
   useEffect(() => {
     calculateDates();
@@ -44,18 +49,32 @@ export default function ProductForm({ onClose, onSubmit, verifiedNumbers }: Prod
     setGuaranteeEndDate(guaranteeEnd.toISOString().split('T')[0]);
   };
 
+  const generateInvoiceNumber = () => {
+    const date = new Date();
+    const year = date.getFullYear();
+    const month = (date.getMonth() + 1).toString().padStart(2, '0');
+    const day = date.getDate().toString().padStart(2, '0');
+    const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
+    return `INV-${year}${month}${day}-${random}`;
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    
+    const invoiceNum = generateInvoiceNumber();
+    setInvoiceNumber(invoiceNum);
     
     const productData = {
       ...formData,
       warrantyEndDate,
       guaranteeEndDate,
       status: 'active' as const,
-      serviceHistory: []
+      serviceHistory: [],
+      invoiceNumber: invoiceNum
     };
     
     onSubmit(productData);
+    setGeneratingPDF(true);
   };
 
   const categories = [
@@ -294,16 +313,79 @@ export default function ProductForm({ onClose, onSubmit, verifiedNumbers }: Prod
               >
                 Cancel
               </button>
-              <button
-                type="submit"
-                className="px-6 py-2 bg-gradient-to-r from-green-500 to-green-600 text-white rounded-lg hover:from-green-600 hover:to-green-700 transition-all"
-              >
-                Add Product
-              </button>
+              
+              {generatingPDF && invoiceNumber ? (
+                <div className="flex gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowPreview(true)}
+                    className="px-6 py-2 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-lg hover:from-blue-600 hover:to-blue-700 transition-all flex items-center gap-2"
+                  >
+                    <Eye className="w-4 h-4" />
+                    Preview PDF
+                  </button>
+                  
+                  <PDFDownloadLink
+                    document={<ProductInvoicePDF productData={{
+                      ...formData,
+                      warrantyEndDate,
+                      guaranteeEndDate
+                    }} invoiceNumber={invoiceNumber} />}
+                    fileName={`warranty-${invoiceNumber}.pdf`}
+                    className="px-6 py-2 bg-gradient-to-r from-green-500 to-green-600 text-white rounded-lg hover:from-green-600 hover:to-green-700 transition-all flex items-center gap-2"
+                  >
+                    <Download className="w-4 h-4" />
+                    Download PDF
+                  </PDFDownloadLink>
+                </div>
+              ) : (
+                <button
+                  type="submit"
+                  className="px-6 py-2 bg-gradient-to-r from-purple-500 to-purple-600 text-white rounded-lg hover:from-purple-600 hover:to-purple-700 transition-all flex items-center gap-2"
+                >
+                  <Package className="w-4 h-4" />
+                  Register Product
+                </button>
+              )}
             </div>
           </form>
         </div>
       </motion.div>
+
+      {/* PDF Preview Modal (Simple version) */}
+      {showPreview && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[100] p-4">
+          <div className="bg-white rounded-xl w-full max-w-4xl h-[90vh] flex flex-col">
+            <div className="flex justify-between items-center p-6 border-b">
+              <div>
+                <h2 className="text-2xl font-bold text-gray-800">Warranty Certificate Preview</h2>
+                <p className="text-sm text-gray-500 mt-1">Invoice: {invoiceNumber}</p>
+              </div>
+              <button
+                onClick={() => setShowPreview(false)}
+                className="p-2 hover:bg-gray-100 rounded-full transition-colors"
+              >
+                <X className="w-6 h-6" />
+              </button>
+            </div>
+            <div className="flex-1">
+              <iframe 
+                src={`/api/generate-pdf?data=${encodeURIComponent(JSON.stringify({
+                  ...formData,
+                  warrantyEndDate,
+                  guaranteeEndDate,
+                  invoiceNumber
+                }))}`}
+                className="w-full h-full"
+                title="PDF Preview"
+              />
+              <div className="p-4 text-center text-gray-500">
+                Note: For full PDF preview, click "Download PDF" button
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

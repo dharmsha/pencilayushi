@@ -12,7 +12,7 @@ export default function Sidebar() {
           Dashboard
         </Link>
 
-        <Link href="/dashboard/customers" className="block px-4 py-2 rounded hover:bg-gray-700">
+        <Link href="#" className="block px-4 py-2 rounded hover:bg-gray-700">
           Customers
         </Link>
 
